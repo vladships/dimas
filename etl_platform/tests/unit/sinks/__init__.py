@@ -1,0 +1,1 @@
+"""Sink tests package."""

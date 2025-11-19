@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - ETL Platform{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1><i class="fas fa-tachometer-alt"></i> Dashboard</h1>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card card-stats">
+            <div class="card-body">
+                <h5 class="card-title">Total Runs</h5>
+                <h2>{{ stats.total }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats" style="border-left-color: #28a745;">
+            <div class="card-body">
+                <h5 class="card-title">Succeeded</h5>
+                <h2 class="text-success">{{ stats.succeeded }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats" style="border-left-color: #dc3545;">
+            <div class="card-body">
+                <h5 class="card-title">Failed</h5>
+                <h2 class="text-danger">{{ stats.failed }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats" style="border-left-color: #ffc107;">
+            <div class="card-body">
+                <h5 class="card-title">Running</h5>
+                <h2 class="text-warning">{{ stats.running }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pipelines -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-stream"></i> Configured Pipelines</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Source</th>
+                            <th>Sink</th>
+                            <th>Mode</th>
+                            <th>Schedule</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pipeline in pipelines %}
+                        <tr>
+                            <td><strong>{{ pipeline.name }}</strong></td>
+                            <td>{{ pipeline.source_type }}.{{ pipeline.source_resource }}</td>
+                            <td>{{ pipeline.sink_table }}</td>
+                            <td><span class="badge bg-info">{{ pipeline.mode }}</span></td>
+                            <td>{% if pipeline.schedule_cron %}{{ pipeline.schedule_cron }}{% else %}<em>Manual</em>{% endif %}</td>
+                            <td>
+                                {% if pipeline.enabled %}
+                                <span class="badge bg-success">Enabled</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Disabled</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" onclick="runPipeline('{{ pipeline.name }}', '{{ pipeline.mode }}')">
+                                    <i class="fas fa-play"></i> Run
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Jobs -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Recent Job Runs</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Pipeline</th>
+                            <th>Status</th>
+                            <th>Mode</th>
+                            <th>Records</th>
+                            <th>Duration</th>
+                            <th>Started</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for run in recent_runs %}
+                        <tr>
+                            <td>{{ run.id }}</td>
+                            <td>{{ run.job_name }}</td>
+                            <td>
+                                <span class="badge status-badge status-{{ run.status }}">
+                                    {{ run.status }}
+                                </span>
+                            </td>
+                            <td>{{ run.mode }}</td>
+                            <td>{{ run.records_extracted }}</td>
+                            <td>
+                                {% if run.duration_ms %}
+                                {{ "%.2f"|format(run.duration_ms / 1000.0) }}s
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if run.started_at %}
+                                {{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function runPipeline(name, mode) {
+    if (!confirm(`Run pipeline "${name}" in ${mode} mode?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/pipelines/${name}/run`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ mode: mode }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            alert(`Pipeline enqueued successfully!\nTask ID: ${data.task_id}`);
+            setTimeout(() => location.reload(), 2000);
+        } else {
+            alert(`Error: ${data.detail || 'Failed to run pipeline'}`);
+        }
+    } catch (error) {
+        alert(`Error: ${error.message}`);
+    }
+}
+</script>
+{% endblock %}
